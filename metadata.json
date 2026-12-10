@@ -1,0 +1,6 @@
+{
+  "name": "Orama Release 2 Verification & Qualification Console",
+  "description": "Formal verification, activation-readiness baseline, and T3 durable HITL effect qualification suite for Orama Releases 0–2.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

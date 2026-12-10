@@ -1,0 +1,352 @@
+# Release 0–2 execution plan
+
+> Activation readiness, verification-only serving, T3 durable HITL effects
+
+Date: 2026-10-25 (Asia/Manila)
+Status: draft planning only
+Authorization: none. No activation, no serving enablement, no effects enablement,
+no merge, no push, no ref movement.
+
+Normative inputs: attached activation plan; Orama ADR 71; R4 contracts;
+E1 ratification/addendum; M1 generation-2 receipt (evidence only, not activation).
+
+Primary safety rule: a merged PR, a green CI run, a ratified specification,
+or a qualified M1 evidence run is not an authorization to enable serving
+or autonomy.
+
+## 0. What this plan finishes, and what it refuses
+
+In scope: Wave 0, Release 1, and Release 2, including the trusted
+effect-grant composition adapter, through qualification gates.
+
+Out of scope: Release 3 (T4 transport), Release 4 (T5 continuation),
+Release 5 (C4 remote autonomy), provider calls, live effects, and any operator enablement record.
+
+Live T3 is still draft. These four gates stay explicit draft gates until their own evidence exists. Passing an earlier wave does not close them:
+
+1. Trusted effect-grant composition
+2. Final-boundary authorization
+3. Isolation evidence
+4. Subprocess crash qualification
+
+`ORAMA_GRANT_SERVING` stays unset. The `effects` capability bit stays deny. Unset is the safe default and must remain so until a later, separate operator decision that this plan does not make.
+
+## 1. Existing PRs
+
+- v1 Orama https://github.com/diazMelgarejo/orama-system/pull/454
+  Plan already uploaded under `docs/v2/references`, with an implementation
+  receipt.
+- v2 Oramasys https://github.com/oramasys/oramasys/pull/77
+  Readiness endpoints and a durably scoped, single-use inert effect driver.
+
+New work reuses those contracts as inputs. The 2026-10-25 rehearsal already showed conflicts; the decision stands. All implementation downstream should Resolve and Harmonize, not aggravate existing conflicts!
+
+## 2. One new draft PR per affected repo
+
+One repository, one draft, non-force branch. No history rewrite.
+Producer before consumer. Candidate pins first. Qualify the exact candidate set. Do not repin a consumer to a hoped-for SHA. Repin only after the producer’s actual merge, and that merge is outside this plan. They come right after as follow-up PR as an epilogue closure
+
+| Draft | Repo | Depends on, does not edit | Closes no gate by itself |
+| --- | --- | --- | --- |
+| D0 | orama-system | #454 as reference only | Wave 0 receipt and capability-record schema |
+| D1 | Phylax | E1 / ADR 71 contracts | Verifier-only authority and grant-verify contract |
+| D2 | oramasys | #77 as reference only | Ledger, fencing, composition adapter, still inert |
+| D3 | Telos | D1 and D2 contracts, not their merge | Verify-only exposure, egress deny, stable 503 |
+| D4 | Core | Open only if a neutral lifecycle seam is required | Scheduler seam. No policy, no provider, no effect code |
+
+Agate does not get a draft in this wave. Hardware-eligibility evidence is in scope only when the one effect class requires it. The Release 2 driver is local, inert, and dry-run, so Agate stays out until that requirement
+is real.
+
+Suggested branch names, new branches only:
+
+- `draft/wave0-activation-readiness-2026-10-25`
+- `draft/r1-verifier-only-2026-10-25`
+- `draft/r2-t3-inert-composition-2026-10-25`
+- `draft/r1-r2-telos-fail-closed-2026-10-25`
+- `draft/r2-core-lifecycle-seam-2026-10-25` (conditional)
+
+Each PR body must say: draft, do not merge, do not enable, not an
+activation record. Each PR should self-contain all Releases 0-2 with no intermediate PR between them.
+
+## 3. Release 0 — activation-readiness baseline
+
+Goal: prove exactly what can be installed and composed while every active
+power stays denied. This is the only prerequisite shared by serving and T3.
+
+### D0 — Orama docs
+
+Write a dated baseline receipt. Do not put it on the #454 path.
+Use a successor file, for example
+`docs/v2/references/activation-readiness-baseline-2026-10-25.md`.
+
+The receipt records, and does not invent:
+
+- exact `main` SHAs for Core, Oramasys, Phylax, Telos, Agate, and Orama
+- producer pins
+- registry digest
+- manifest digest
+- required-check result for each of those repos
+- E1 reconciliation: Parts 1–2 as ratified contract authority; any pending
+  Part-3 section listed separately, with exact head and test matrix
+- an explicit statement that M1 generation-2 is installed-set evidence,
+  not activation
+
+No cell may say “ratified” without an exact head.
+
+### Capability record (schema in D0, enforcement in D1–D3)
+
+One runtime capability record. Independent default-deny bits, none inferred
+from another:
+
+- `serving`
+- `effects`
+- `transport`
+- `continuation`
+- `autonomous_settlement`
+
+The owning control plane signs or configures it. Readiness prints each bit. A missing record is deny, not “unset means enabled.”
+
+### Startup refusal matrix
+
+Refuse before dispatch, at startup, for at least:
+
+- serving without a verify-only authority
+- effects without a valid permit verifier
+- transport without Telos policy
+- autonomy without the C4 activation record
+- any combination that turns a monitoring failure into a permission
+- any combination that treats `serving=true` as `effects=true`
+
+### Public error vocabulary
+
+Freeze this before any endpoint is exposed. Stable correlation and receipt fields only. Responses must not leak grant identifiers, keys, paths, or policy internals.
+
+### Release 0 acceptance
+
+- Fresh non-editable install on the supported Python versions. No editable
+  install as a substitute.
+- Runtime source/pin assertion and registry-digest assertion.
+- Every capability disabled by default.
+- Every forbidden combination refuses before dispatch.
+- Independent review: the web-serving process cannot reach a signing seed,
+  an issuer-write capability, or P5 material.
+- Two reviewers at the final candidate heads. This plan does not count as
+  that review.
+
+## 4. Release 1 — verification-only serving
+
+Goal: an observable local serving surface with no power to mutate issuer
+state, settle unknown holds, run effects, or contact a provider.
+
+Ownership:
+
+- Phylax: read-only public key, issued-grant index, revocation verifier.
+  Owns verification and revocation freshness. A monitoring failure is not
+  an effect permission.
+- Oramasys: authenticated admission, response shaping, durable audit
+  references. The web process never signs.
+- Telos: endpoint exposure, authenticated local transport, TLS/bearer
+  policy where it applies, network allowlist, stable `503` readiness code.
+
+### D1 — Phylax
+
+1. Verifier-only process open. SQLite/read model is read-only. Startup
+   does not create or migrate authority state.
+2. Public verify and revocation-freshness contract for consumers. No
+   issuer-write API on this surface.
+3. Denial reasons, stable and redacted: stale revocation, unknown key,
+   malformed grant, revoked grant, missing capability record, unauthorized
+   caller, unavailable verifier.
+4. Redacted evidence export for monitorability. Export failure must not
+   flip any capability bit.
+
+### D2 — Oramasys, serving half only
+
+This draft consumes #77’s readiness shape. It does not edit #77.
+
+1. Admission composition for verification/readiness only.
+2. `/healthz`, `/readyz`, and one narrowly scoped verification route.
+3. Readiness reports four independent facts: verifier-ready, issuer-ready,
+   serving-enabled, autonomous-policy-ready. None is inferred.
+4. `ORAMA_GRANT_SERVING` remains absent until an operator record exists
+   and exact binary/config digests match. This draft does not write that
+   record.
+5. Durable audit references for denials. No StepLedger adjustment.
+
+### D3 — Telos, serving half
+
+1. Expose only the verify/readiness routes.
+2. Allowlist is local and explicit. No provider host.
+3. Not-ready is a stable `503`, not a 200 with a soft warning.
+4. Bearer-bearing redirects require TLS. Environment proxy trust stays
+   off where policy says `trust_env=False`.
+
+### Release 1 process proof
+
+Under the real serving identity:
+
+- cannot read seed files
+- cannot write authority state
+- cannot open an effect driver
+- cannot issue a grant
+- cannot send a provider request
+
+### Release 1 acceptance
+
+Allowed: verification and readiness.
+Forbidden in this release: recovery command, grant issuance, StepLedger
+adjustment, provider request, effect driver.
+Rollback: set serving disabled and drain. Do not delete receipts, holds,
+revocations, or quota records.
+Draft gate still open: isolation evidence. The identity test above is
+necessary and not sufficient until an independent reviewer signs the
+access audit at the candidate heads.
+
+## 5. Release 2 — T3 durable HITL effects
+
+Goal: an effect is possible only through a durable, user-authorized,
+idempotent state machine. This release still does not enable that power.
+It qualifies one inert driver behind default-deny.
+
+### Contract freeze before code
+
+Freeze, in the D0 successor receipt or a linked contract note, before
+any Release 2 implementation commit:
+
+- effect-attempt identity
+- approval binding
+- reservation and fencing epoch
+- outbox item
+- dispatch receipt
+- terminal taxonomy: `acknowledged` / `unknown` / `refused`
+- redaction envelope
+- replay rules
+
+Owner map, fixed:
+
+- Core: neutral scheduler mechanics and lifecycle seams only
+- Phylax: approval/grant verification, revocation, evidence integrity,
+  monitoring contract
+- Oramasys: effect-attempt ledger, durable reservation, idempotency and
+  fencing, composition
+- Telos: endpoint and egress policy, health constraints
+- Agate: not in this wave
+
+### The composition adapter
+
+This is the trusted effect-grant composition adapter. It stays draft
+until the four gates in section 0 pass. It is not a shell runner and
+not a policy engine.
+
+Rules:
+
+1. It accepts a sealed command envelope, never arbitrary shell text.
+2. Admission asks Phylax to verify the bound approval. That check is
+   not the final check.
+3. The final execution boundary verifies the same approval again, bound
+   to attempt identity, principal, payload digest, target, epoch, and
+   expiry. A changed field is a different attempt and must refuse.
+4. The ledger transition and the fencing-epoch reservation commit in one
+   transaction. No effect record without a matching durable authorization.
+5. `effects` deny, a missing permit verifier, or a Phylax outage refuses
+   before dispatch. It does not degrade into “verify later.”
+6. Revocation and cascades refuse future dispatch. Work already in doubt
+   becomes `unknown`. It is never silently rolled back and retried as a
+   new effect.
+7. One attempt identity produces at most one effect. Exact replay returns
+   the stored receipt. A second dispatch for the same identity refuses.
+8. Monitoring failure, readiness green, or `serving=true` cannot authorize
+   dispatch.
+
+### Implementation sequence
+
+Do not reorder this.
+
+1. State first. Migrations and transactional records:
+   `prepared → authorized → dispatched → acknowledged | unknown | refused`.
+   Every externally visible effect has a durable idempotency key and a
+   fencing epoch. No driver in this commit.
+2. Authorization second. Final-boundary verify, revocation, and the
+   unknown-not-rollback rule. Still no driver.
+3. Driver third. One local inert/dry-run driver. It accepts the sealed
+   envelope and returns a receipt. It cannot execute shell text. This is
+   a new draft on top of the #77 contract, not a change to #77.
+4. HITL fourth. Explicit, scoped human approval for the concrete attempt
+   identity. A UI or API confirmation is single-use. It cannot be reused
+   for a changed payload, principal, target, epoch, or expiry.
+5. Observation with the first driver, not later. Redacted receipts,
+   bounded delivery, crash recovery, and operator-visible reconciliation
+   ship in the same draft as the driver.
+
+D4 (Core) opens only if step 1 needs a neutral lifecycle seam that does
+not exist. The seam carries no policy and no provider-specific effect
+code. If the seam already exists, do not open D4.
+
+### Adversarial tests required before the T3 gate can even be discussed
+
+- double submit
+- duplicate delivery
+- stale epoch
+- post-approval payload substitution
+- revocation race
+- timeout after dispatch
+- process crash at every durable boundary: prepared, authorized,
+  dispatched, receipt write, and post-receipt publication
+- replay after restart
+- concurrent reservations
+- no effect without a matching durable authorization
+- no second effect for the same attempt identity
+- unknown preserved when the outcome cannot be proven
+- manual reconciliation is authenticated, append-only, scoped, expiring,
+  and single-use
+
+Subprocess crash qualification is its own draft gate. A unit test that
+mocks the crash is not that gate. The qualification is a real process
+death at each boundary, then a restart that reconciles to the durable
+record rather than guessing.
+
+### Release 2 acceptance
+
+One driver. One effect class. One deployment cell. Explicit operator
+enablement, which this plan does not grant. A tested emergency stop.
+No provider transport. No remote autonomy. No T5 resume.
+
+Rollback stops new dispatch and does not delete evidence or rewrite a
+terminal record from `unknown` to `refused`.
+
+## 6. Integration order
+
+1. D0 receipt and schema. No runtime power.
+2. D1 Phylax verifier-only contract.
+3. D2 Oramasys admission and, only after the contract freeze, the inert
+   composition adapter.
+4. D3 Telos exposure of verify/readiness, with effects routes absent or
+   refusing.
+5. D4 only if the neutral seam is actually missing.
+6. Candidate-pin qualification across the set. Both directions where a
+   shared wire exists.
+7. Stop. Do not merge. Do not enable. Publish a dated qualification
+   receipt that says which gates are still draft.
+
+Producer-before-consumer and post-merge repin happen only after an
+operator separately authorizes merge. That authorization is not in
+this plan.
+
+## 7. Universal checklist (every draft)
+
+- [ ] Exact source, wheel, registry, manifest, policy, and config digests
+- [ ] Fresh environment on the supported Python matrix; no editable install
+- [ ] Targeted regression, affected suite, and the crash/fault cases above
+- [ ] Red-team refusals: defaults, expiry, revocation, stale epoch, retry,
+      malformed input, unavailable dependency
+- [ ] Serving-identity access audit: least privilege, no secrets, no
+      issuer-write
+- [ ] Rollback stops new work and keeps evidence
+- [ ] PR is draft; description forbids merge and enablement
+- [ ] #454 and #77 untouched
+
+## 8. Immediate next action
+
+Do not merge the October candidates. Do not set `ORAMA_GRANT_SERVING`.
+Do not flip `effects`. Start D0: current-head reconciliation and the
+capability-record schema. That is the only shared prerequisite, and it leaves every powerful capability fail-closed.
